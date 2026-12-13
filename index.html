@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bilik Kebal Merentas Masa</title>
+<style>
+:root{color-scheme:dark;--bg:#100e13;--panel:#1c1820;--ink:#f9eddc;--muted:#c8b7ab;--gold:#f2c681;--edge:#644e3e;--good:#a6e2ba;--bad:#ffadaa}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 45% 0%,#332128 0%,var(--bg) 65%);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+main{max-width:1130px;margin:auto;padding:34px 24px 42px}
+header{display:flex;justify-content:space-between;gap:22px;align-items:end;flex-wrap:wrap;margin-bottom:24px}
+.eyebrow{font-size:.75rem;letter-spacing:.16em;text-transform:uppercase;font-weight:750;color:var(--gold);margin:0}
+h1,h2{font-family:Georgia,serif;line-height:1.08;font-weight:normal;margin:0}
+h1{font-size:clamp(2.1rem,5vw,3.8rem);margin-top:9px}
+h2{font-size:clamp(1.65rem,3vw,2.35rem);margin:9px 0 15px}
+.hud{display:flex;gap:8px;flex-wrap:wrap}
+.stat{min-width:88px;padding:7px 12px;background:#16131a;border:1px solid var(--edge);border-radius:8px}
+.stat span{display:block;color:var(--muted);font-size:.75rem}
+.stat strong{font-variant-numeric:tabular-nums;font-size:1.15rem}
+.stat.urgent strong{color:var(--bad)}
+.layout{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start}
+.scene,.panel{border:1px solid var(--edge);border-radius:14px;background:var(--panel);overflow:hidden}
+canvas{display:block;width:100%;height:auto;background:#20171e}
+ol{list-style:none;margin:0;padding:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+li{background:#17131a;border:1px solid #483843;border-radius:6px;padding:7px;text-align:center;font-size:.78rem;color:var(--muted)}
+li[aria-current=step]{border-color:var(--gold);color:var(--gold)}
+li.open{color:var(--good);border-color:#4d6f57}
+.panel{padding:clamp(18px,3.2vw,33px)}
+p{margin:0 0 15px}
+.clue{padding:12px 14px;border-left:3px solid #b68954;background:#282028;border-radius:0 6px 6px 0;color:#f0dac4}
+label{display:block;font-weight:650;margin:0 0 5px}
+input,button{font:inherit;border-radius:7px}
+input{width:100%;min-width:0;padding:10px 12px;background:#100e13;border:1px solid #a08670;color:var(--ink)}
+button{cursor:pointer;border:1px solid transparent;padding:9px 15px;font-weight:750;background:var(--gold);color:#251a18}
+button:hover{filter:brightness(1.08)}
+button.secondary{background:#211a23;border-color:#9c7c65;color:var(--ink)}
+:focus-visible{outline:3px solid #fff0bc;outline-offset:3px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.status{margin-top:13px;margin-bottom:0;font-weight:650}
+.status:empty{display:none}
+.good{color:var(--good)}.bad{color:var(--bad)}
+.muted{color:var(--muted);font-size:.88rem}
+#hint-text{margin:10px 0 0;color:var(--gold)}
+#review{margin:0 0 15px;padding-left:1.25rem}
+#review div{margin-bottom:6px}
+[hidden]{display:none!important}
+@media(max-width:790px){.layout{grid-template-columns:1fr}.scene{max-width:100%}main{padding:20px 13px 26px}.panel{order:-1}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><p class="eyebrow">Sejarah Tingkatan 1 · Bab 1 Sejarah dan Kita</p><h1>Bilik Kebal Merentas Masa</h1></div>
+<div class="hud" aria-label="Status permainan">
+<div class="stat" id="time-box"><span>Masa</span><strong id="time" role="timer">04:00</strong></div>
+<div class="stat"><span>Nyawa</span><strong id="lives">3 / 3</strong></div>
+<div class="stat"><span>Pintu dibuka</span><strong id="count">0 / 4</strong></div>
+</div>
+</header>
+<div class="layout">
+<section class="scene" aria-label="Ilustrasi bilik kebal dan kemajuan pintu">
+<canvas id="vault" width="800" height="610" aria-hidden="true"></canvas>
+<ol id="doors" aria-label="Kemajuan pintu">
+<li>Pintu 1</li><li>Pintu 2</li><li>Pintu 3</li><li>Pintu 4</li>
+</ol>
+</section>
+<section class="panel" aria-label="Kawalan permainan">
+<div id="intro">
+<h2 id="intro-title">Terperangkap di arkib</h2>
+<p>Jam di arkib purba berputar songsang. Nyahkod empat kata laluan untuk membuka pintu dan pulang ke masa kini.</p>
+<p class="clue">Anda ada <strong>4 minit dan 3 nyawa</strong>. Setiap jawapan salah menggunakan satu nyawa. Baca petunjuk tambahan jika tersekat.</p>
+<button id="start" type="button">Masuk ke bilik kebal</button>
+</div>
+<div id="challenge" hidden>
+<p class="eyebrow" id="topic"></p>
+<h2 id="door-title"></h2>
+<p class="clue" id="clue"></p>
+<p id="question"></p>
+<form id="answer-form" novalidate>
+<label for="answer">Kata laluan</label>
+<input id="answer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="question">
+<div class="actions">
+<button type="submit">Semak jawapan</button>
+<button class="secondary" id="hint" type="button" aria-expanded="false" aria-controls="hint-text">Petunjuk tambahan</button>
+</div>
+</form>
+<p id="hint-text" hidden></p>
+<p class="status" id="feedback" role="status" aria-live="polite"></p>
+<button id="next" type="button" hidden>Ke pintu seterusnya</button>
+</div>
+<div id="ending" hidden>
+<p class="eyebrow">Laporan misi</p>
+<h2 id="result" tabindex="-1"></h2>
+<p id="summary"></p>
+<h3>Catatan arkib</h3>
+<div id="review" class="muted"></div>
+<button id="restart" type="button">Main semula</button>
+</div>
+</section>
+</div>
+</main>
+<script>
+'use strict';
+const locks = [
+  {
+    topic:'1.1 Pengertian Sejarah', title:'Pintu 1 · Galeri Bahasa',
+    clue:'Pada dua keping ukiran, perkataan Yunani historia bererti penyelidikan. Istilah Arab yang satu lagi bererti pohon atau pokok dan dikaitkan dengan salasilah.',
+    question:'Taip istilah Arab pada ukiran kedua.',
+    answers:['syajaratun','shajaratun'],
+    hint:'Perkataan itu bermula dengan “sya” dan berakhir dengan “tun”.',
+    note:'Historia bermaksud penyelidikan. Syajaratun bermaksud pohon dan dikaitkan dengan salasilah.'
+  },
+  {
+    topic:'1.2 Sejarah Menurut Tokoh', title:'Pintu 2 · Dewan Sejarawan',
+    clue:'Kad Herodotus membincangkan sebab sesuatu peristiwa berlaku. Kad Ibn Khaldun meneliti perubahan masyarakat. Kad E. H. Carr menghubungkan masa kini dengan masa lampau.',
+    question:'Siapakah tokoh yang melihat sejarah sebagai perbincangan berterusan antara masa kini dengan masa lampau?',
+    answers:['e h carr','eh carr','carr','edward hallett carr'],
+    hint:'Nama keluarganya bermula dengan C. Nama keluarga sahaja diterima.',
+    note:'E. H. Carr melihat sejarah sebagai perbincangan berterusan antara masa kini dengan masa lampau.'
+  },
+  {
+    topic:'1.3 Ruang dan Masa', title:'Pintu 3 · Peta Peristiwa',
+    clue:'Pada kad arkib tercatat “Melaka, 1511 Masihi”. Panel menerima satu istilah untuk tempat dan satu nombor untuk masa.',
+    question:'Apakah konsep bagi tempat kejadian, dan tahun 1511 berada dalam abad ke berapa? Taip istilah diikuti nombor, seperti “masa 7”.',
+    answers:['ruang 16','ruang abad 16','ruang abad ke 16','ruang abad ke16','ruang ke 16','ruang ke16'],
+    hint:'Ruang ialah tempat. Abad ke-16 bermula pada 1501 dan berakhir pada 1600.',
+    note:'Melaka menunjukkan ruang (tempat). Tahun 1511 berada dalam abad ke-16 (1501–1600).'
+  },
+  {
+    topic:'1.3 Ruang dan Masa', title:'Pintu 4 · Jam Pulang',
+    clue:'Sebuah jam arkib merekodkan tempoh 1,020 tahun. Panel menggunakan unit penuh: satu alaf, kemudian baki dalam dekad.',
+    question:'Berapa alaf dan berapa dekad dalam 1,020 tahun? Taip dua nombor mengikut turutan alaf, dekad (contoh “3 5”).',
+    answers:['1 2','1 alaf 2 dekad','1 alaf dan 2 dekad','satu alaf dua dekad','satu alaf dan dua dekad'],
+    hint:'Satu alaf ialah 1,000 tahun. Satu dekad ialah 10 tahun. Tolak 1,000 dahulu.',
+    note:'1,020 tahun = 1,000 tahun + 20 tahun, iaitu 1 alaf dan 2 dekad.'
+  }
+];
+const $ = id => document.getElementById(id);
+const doorItems = [...$('doors').children];
+const canvas = $('vault');
+const ctx = canvas.getContext('2d');
+const game = { phase:'intro', index:0, lives:3, opened:0, deadline:0, timer:null };
+const duration = 240;
+const normalize = value => value.normalize('NFKC').toLowerCase()
+  .replace(/\./g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+
+function refreshHud(seconds) {
+  $('time').textContent = [Math.floor(seconds/60),seconds%60]
+    .map(value => String(value).padStart(2,'0')).join(':');
+  $('time-box').classList.toggle('urgent', seconds <= 30);
+  $('lives').textContent = game.lives + ' / 3';
+  $('count').textContent = game.opened + ' / 4';
+}
+
+function paint() {
+  const w = canvas.width, h = canvas.height;
+  const wall = ctx.createRadialGradient(400,235,20,400,290,530);
+  wall.addColorStop(0,'#705044'); wall.addColorStop(.57,'#30232a'); wall.addColorStop(1,'#130e17');
+  ctx.fillStyle = wall; ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='#af82652b'; ctx.lineWidth=2;
+  for(let y=42;y<460;y+=43){
+    ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();
+    for(let x=(y%2)*50;x<w;x+=100){
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+43);ctx.stroke();
+    }
+  }
+  const floor=ctx.createLinearGradient(0,453,0,h);
+  floor.addColorStop(0,'#443037');floor.addColorStop(1,'#18131c');
+  ctx.fillStyle=floor;ctx.fillRect(0,453,w,h-453);
+  ctx.strokeStyle='#a071543f';
+  for(let i=-4;i<=4;i++){
+    ctx.beginPath();ctx.moveTo(400+i*69,453);ctx.lineTo(400+i*168,h);ctx.stroke();
+  }
+  for(const y of [478,513,562,602]){
+    ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();
+  }
+  const dialY=128;
+  ctx.lineWidth=2;
+  for(const r of [43,52,66]){
+    ctx.strokeStyle=r===52?'#cea36d':'#9e6f54';
+    ctx.beginPath();ctx.arc(400,dialY,r,0,Math.PI*2);ctx.stroke();
+  }
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    ctx.beginPath();ctx.moveTo(400+44*Math.cos(a),dialY+44*Math.sin(a));
+    ctx.lineTo(400+51*Math.cos(a),dialY+51*Math.sin(a));ctx.stroke();
+  }
+  ctx.strokeStyle='#f4ce92';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(382,dialY+13);ctx.lineTo(400,dialY);ctx.lineTo(400,dialY-32);ctx.stroke();
+  for(let n=0;n<4;n++){
+    const x=45+n*181, y=228, width=165, height=226;
+    const open=n<game.opened;
+    const current=n===game.index && ['ask','intro'].includes(game.phase);
+    const color=open?'#a4e1bf':current?'#f2c681':'#a18577';
+    const door=(dx,dy,dw,dh)=>{
+      ctx.beginPath();ctx.moveTo(dx,dy+dh);ctx.lineTo(dx,dy+75);
+      ctx.bezierCurveTo(dx,dy+28,dx+dw*.26,dy,dx+dw*.5,dy);
+      ctx.bezierCurveTo(dx+dw*.74,dy,dx+dw,dy+28,dx+dw,dy+75);
+      ctx.lineTo(dx+dw,dy+dh);ctx.closePath();
+    };
+    ctx.save();
+    if(current||open){ctx.shadowColor=color;ctx.shadowBlur=current?19:12;}
+    door(x,y,width,height);ctx.fillStyle='#191319';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=color;ctx.stroke();
+    ctx.restore();
+    door(x+12,y+12,width-24,height-12);
+    const interior=ctx.createLinearGradient(x,y,x+width,y+height);
+    interior.addColorStop(0,open?'#1e5747':'#493138');
+    interior.addColorStop(.55,open?'#286d59':'#211923');
+    interior.addColorStop(1,open?'#a7e4b3':'#352629');
+    ctx.fillStyle=interior;ctx.fill();ctx.lineWidth=1;ctx.strokeStyle=color;ctx.stroke();
+    ctx.save();ctx.clip();
+    for(let j=1;j<6;j++){
+      const px=x+j*width/6;
+      ctx.strokeStyle=open?'#b2f6d244':'#b5917244';
+      ctx.beginPath();ctx.moveTo(px,y);ctx.lineTo(px,y+height);ctx.stroke();
+    }
+    ctx.restore();
+    const cx=x+width/2;
+    ctx.fillStyle='#1b151d';ctx.beginPath();ctx.arc(cx,362,26,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=color;ctx.stroke();
+    ctx.fillStyle=color;ctx.textAlign='center';ctx.font='bold 20px Georgia';
+    ctx.fillText(open?'✓':String(n+1),cx,369);
+    ctx.font='bold 14px system-ui';ctx.fillText(open?'TERBUKA':current?'PINTU AKTIF':'TERKUNCI',cx,420);
+  }
+  ctx.textAlign='center';ctx.fillStyle='#e4b983';ctx.font='bold 19px Georgia';
+  ctx.fillText('ARKIB MASA',400,535);
+}
+
+function tick() {
+  const seconds = Math.max(0, Math.ceil((game.deadline-performance.now())/1000));
+  refreshHud(seconds);
+  if(seconds===0 && ['ask','unlocked'].includes(game.phase)) finish(false,'Masa tamat.');
+  return seconds;
+}
+
+function begin() {
+  clearInterval(game.timer);
+  Object.assign(game,{phase:'ask',index:0,lives:3,opened:0,deadline:performance.now()+duration*1000});
+  $('intro').hidden=true;
+  $('ending').hidden=true;
+  $('challenge').hidden=false;
+  showLock();
+  tick();
+  game.timer=setInterval(tick,100);
+}
+
+function updateDoors() {
+  doorItems.forEach((item,i)=>{
+    const open=i<game.opened;
+    item.textContent='Pintu '+(i+1)+(open?' ✓':'');
+    item.classList.toggle('open',open);
+    if(i===game.index && game.phase==='ask') item.setAttribute('aria-current','step');
+    else item.removeAttribute('aria-current');
+  });
+  paint();
+}
+
+function showLock() {
+  const lock=locks[game.index];
+  $('topic').textContent=lock.topic;
+  $('door-title').textContent=lock.title;
+  $('clue').textContent=lock.clue;
+  $('question').textContent=lock.question;
+  $('feedback').textContent='';
+  $('feedback').className='status';
+  $('hint-text').textContent=lock.hint;
+  $('hint-text').hidden=true;
+  $('hint').setAttribute('aria-expanded','false');
+  $('hint').textContent='Petunjuk tambahan';
+  $('answer-form').hidden=false;
+  $('next').hidden=true;
+  $('answer').value='';
+  updateDoors();
+  $('answer').focus();
+}
+
+function finish(won, reason) {
+  clearInterval(game.timer);
+  game.phase=won?'won':'lost';
+  $('challenge').hidden=true;
+  $('ending').hidden=false;
+  $('result').textContent=won?'Anda kembali ke masa kini!':'Misi belum selesai';
+  $('summary').textContent=reason+' '+game.opened+' daripada 4 pintu dibuka.';
+  const notes=locks.map((lock,i)=>{
+    const line=document.createElement('div');
+    line.textContent=(i+1)+'. '+lock.note;
+    return line;
+  });
+  $('review').replaceChildren(...notes);
+  updateDoors();
+  $('result').focus();
+}
+
+$('answer-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(game.phase!=='ask') return;
+  const seconds=tick();
+  if(seconds===0) return;
+  const feedback=$('feedback');
+  const answer=normalize($('answer').value);
+  if(!answer){
+    feedback.className='status bad';
+    feedback.textContent='Taip kata laluan dahulu. Nyawa masih sama.';
+    $('answer').focus();
+    return;
+  }
+  const lock=locks[game.index];
+  if(lock.answers.includes(answer)){
+    game.opened++;
+    refreshHud(seconds);
+    if(game.opened===locks.length){
+      finish(true,'Keempat-empat kata laluan telah dinyahkod.');
+      return;
+    }
+    game.phase='unlocked';
+    feedback.className='status good';
+    feedback.textContent='Pintu dibuka! '+lock.note;
+    $('answer-form').hidden=true;
+    $('hint-text').hidden=true;
+    $('next').hidden=false;
+    $('next').focus();
+    updateDoors();
+    return;
+  }
+  game.lives--;
+  refreshHud(seconds);
+  if(game.lives===0){
+    finish(false,'Nyawa habis.');
+    return;
+  }
+  feedback.className='status bad';
+  feedback.textContent='Kata laluan belum tepat. Baki nyawa: '+game.lives+'.';
+  $('answer').focus();
+  $('answer').select();
+});
+
+$('hint').addEventListener('click',()=>{
+  const hidden=!$('hint-text').hidden;
+  $('hint-text').hidden=hidden;
+  $('hint').setAttribute('aria-expanded',String(!hidden));
+  $('hint').textContent=hidden?'Petunjuk tambahan':'Sembunyikan petunjuk';
+});
+$('next').addEventListener('click',()=>{
+  if(game.phase!=='unlocked' || tick()===0) return;
+  game.index++;
+  game.phase='ask';
+  showLock();
+});
+$('start').addEventListener('click',begin);
+$('restart').addEventListener('click',begin);
+paint();
+</script>
+</body>
+</html>
